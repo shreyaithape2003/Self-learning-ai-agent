@@ -1,58 +1,106 @@
-# 📊 AI Data Analysis Agent
+# Typed Agentic RAG with Pydantic AI
 
-### 🎓 FREE Step-by-Step Tutorial 
-**👉 [Click here to follow our complete step-by-step tutorial](https://www.theunwindai.com/p/build-an-ai-data-analysis-agent) and learn how to build this from scratch with detailed code walkthroughs, explanations, and best practices.**
+This Streamlit app answers questions from uploaded PDFs or a documentation URL.
+Every response is a validated `Answer` object with exact source quotes, chunk IDs,
+a confidence score, and an `answered` decision. If retrieval is too weak, the app
+refuses before calling the language model.
 
-An AI data analysis Agent built using the Agno Agent framework and Openai's gpt-4o model. This agent helps users analyze their data - csv, excel files through natural language queries, powered by OpenAI's language models and DuckDB for efficient data processing - making data analysis accessible to users regardless of their SQL expertise.
+![Typed Agentic RAG screenshot placeholder](assets/screenshot-placeholder.svg)
 
 ## Features
 
-- 📤 **File Upload Support**: 
-  - Upload CSV and Excel files
-  - Automatic data type detection and schema inference
-  - Support for multiple file formats
+- Pydantic AI `Agent`, `RunContext`, and dependency injection
+- A typed `retrieve` tool with source metadata and cosine scores
+- Pydantic models for answers, citations, and retrieval evidence
+- Exact quote checks against indexed chunks after model output validation
+- A deterministic refusal gate for out-of-corpus questions
+- OpenAI or Anthropic answer models
+- OpenAI embeddings with a local hashing fallback for Anthropic-only setups
+- A session-scoped NumPy vector store with no database service
 
-- 💬 **Natural Language Queries**: 
-  - Convert natural language questions into SQL queries
-  - Get instant answers about your data
-  - No SQL knowledge required
+## How it works
 
-- 🔍 **Advanced Analysis**:
-  - Perform complex data aggregations
-  - Filter and sort data
-  - Generate statistical summaries
-  - Create data visualizations
+1. `rag.py` extracts PDF or web text, splits it into overlapping chunks, embeds
+   the chunks, and stores normalized vectors in memory.
+2. `agent.py` injects the vector store through `RagDependencies`. The Pydantic AI
+   agent must call the typed `retrieve` tool before producing an `Answer`.
+3. A preflight search compares the best cosine score with the refusal threshold.
+   Low scores return `answered=False` without an LLM request.
+4. For an answered response, each citation must match a stored source, chunk ID,
+   and verbatim quoted span. An invalid or missing citation becomes a refusal.
+5. `app.py` renders the answer, confidence, citations, or refusal state.
 
-- 🎯 **Interactive UI**:
-  - User-friendly Streamlit interface
-  - Real-time query processing
-  - Clear result presentation
+When `OPENAI_API_KEY` is available, Auto mode uses Pydantic AI's OpenAI
+`Embedder` with `text-embedding-3-small`. With only `ANTHROPIC_API_KEY`, Auto mode
+uses the local hashing backend because Anthropic has no embeddings API. The local
+backend is best for keyword-oriented demos. Select OpenAI embeddings for semantic
+retrieval across paraphrases.
 
-## How to Run
+## Prerequisites
 
-1. **Setup Environment**
-   ```bash
-   # Clone the repository
-   git clone https://github.com/Shubhamsaboo/awesome-llm-apps.git
-   cd awesome-llm-apps/starter_ai_agents/ai_data_analysis_agent
+- Python 3.12 or newer
+- An OpenAI API key or an Anthropic API key
 
-   # Install dependencies
-   pip install -r requirements.txt
-   ```
+## Setup
 
-2. **Configure API Keys**
-   - Get OpenAI API key from [OpenAI Platform](https://platform.openai.com)
+From the repository root:
 
-3. **Run the Application**
-   ```bash
-   streamlit run ai_data_analyst.py
-   ```
+```bash
+cd rag_tutorials/agentic_typed_rag_pydanticai
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
 
-## Usage
+Add one key to `.env`:
 
-1. Launch the application using the command above
-2. Provide your OpenAI API key in the sidebar of Streamlit
-3. Upload your CSV or Excel file through the Streamlit interface
-4. Ask questions about your data in natural language
-5. View the results and generated visualizations
+```text
+OPENAI_API_KEY=your-key
+```
 
+or:
+
+```text
+ANTHROPIC_API_KEY=your-key
+```
+
+The default answer models are `openai:gpt-5.2` and
+`anthropic:claude-sonnet-4-6`. Change the model field in the sidebar or set
+`RAG_MODEL` to another Pydantic AI model string.
+
+## Run
+
+From `rag_tutorials/agentic_typed_rag_pydanticai`:
+
+```bash
+streamlit run app.py
+```
+
+Upload one or more PDFs, optionally add a docs URL, and select **Build knowledge
+base**. Ask an in-corpus question to see a cited answer. Then ask about an
+unrelated topic to see the refusal state.
+
+## Tests
+
+The deterministic suite uses Pydantic AI's `TestModel`, so it makes no provider
+requests:
+
+```bash
+python3 test_typed_rag.py
+```
+
+## Files
+
+```text
+agentic_typed_rag_pydanticai/
+├── app.py
+├── agent.py
+├── rag.py
+├── test_typed_rag.py
+├── requirements.txt
+├── .env.example
+└── assets/screenshot-placeholder.svg
+```
+
+Licensed under Apache-2.0 as part of `awesome-llm-apps`.
